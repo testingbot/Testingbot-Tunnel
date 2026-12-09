@@ -584,6 +584,40 @@ public class App {
         }
     }
 
+    /**
+     * Sets logback's levels for {@code --log-level}, keeping the loggers that would write
+     * credentials below the level where they do.
+     */
+    static void applyLogbackLevels(LoggerContext loggerContext, LogLevels levels) {
+        ch.qos.logback.classic.Level logbackLevel = levels.logback();
+        loggerContext.getLogger("ROOT").setLevel(logbackLevel);
+        loggerContext.getLogger("org.apache.hc").setLevel(logbackLevel);
+        // Never enable HttpClient wire/header logging: it dumps request bodies
+        // (client_key/client_secret form fields) and Authorization headers in cleartext.
+        loggerContext.getLogger("org.apache.hc.client5.http.wire").setLevel(ch.qos.logback.classic.Level.ERROR);
+        loggerContext.getLogger("org.apache.hc.client5.http.headers").setLevel(ch.qos.logback.classic.Level.ERROR);
+        if (levels.isDebugLike()) {
+            loggerContext.getLogger("org.eclipse.jetty").setLevel(logbackLevel);
+            loggerContext.getLogger("com.testingbot.tunnel.proxy").setLevel(logbackLevel);
+            // Except where Jetty writes headers. At DEBUG these print every request this
+            // process sends or relays, unredacted: the relay's TB-Credentials (the account key
+            // and secret), the pre-emptive Proxy-Authorization for --proxy-userpwd, and the
+            // customer's own Authorization and Cookie headers. Measured: HttpSender,
+            // HttpGenerator and ProxyHandler. --debug is what people turn on to produce a log for
+            // support, so it is the log most likely to be handed to someone else. Our own
+            // --log-http headers mode shows the same headers, redacted.
+            for (String carriesContent : SENSITIVE_JETTY_LOGGERS) {
+                loggerContext.getLogger(carriesContent).setLevel(ch.qos.logback.classic.Level.INFO);
+            }
+        }
+    }
+
+    /** Jetty loggers that print request or response headers at DEBUG. */
+    static final java.util.List<String> SENSITIVE_JETTY_LOGGERS = java.util.List.of(
+            "org.eclipse.jetty.client",
+            "org.eclipse.jetty.proxy",
+            "org.eclipse.jetty.http");
+
     /** The three logging levels a --log-level value maps to. */
     record LogLevels(Level jul, ch.qos.logback.classic.Level logback, String jetty) {
         boolean isDebugLike() {
@@ -985,17 +1019,10 @@ public class App {
             System.setProperty("org.eclipse.jetty.LEVEL", jettyLevel);
 
             LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
-            loggerContext.getLogger("ROOT").setLevel(logbackLevel);
-            loggerContext.getLogger("org.apache.hc").setLevel(logbackLevel);
-            // Never enable HttpClient wire/header logging: it dumps request bodies
-            // (client_key/client_secret form fields) and Authorization headers in cleartext.
-            loggerContext.getLogger("org.apache.hc.client5.http.wire").setLevel(ch.qos.logback.classic.Level.ERROR);
-            loggerContext.getLogger("org.apache.hc.client5.http.headers").setLevel(ch.qos.logback.classic.Level.ERROR);
+            applyLogbackLevels(loggerContext, levels);
 
             boolean debugLike = levels.isDebugLike();
             if (debugLike) {
-                loggerContext.getLogger("org.eclipse.jetty").setLevel(logbackLevel);
-                loggerContext.getLogger("com.testingbot.tunnel.proxy").setLevel(logbackLevel);
                 logger.log(Level.INFO, "Running in debug-mode");
                 app.setDebugMode(true);
             }
