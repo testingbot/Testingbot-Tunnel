@@ -124,6 +124,11 @@ public final class PacResult {
                 return null;
         }
         String address = parts[1].trim();
+        if (address.indexOf('@') >= 0) {
+            // user:password@host is not PAC syntax, and ProxySpec refuses it so the password
+            // cannot end up in the host name and from there in the log.
+            return null;
+        }
         int colon = address.lastIndexOf(':');
         // Bracketed IPv6 keeps its colons; only a colon after the closing bracket is a port.
         if (address.startsWith("[")) {

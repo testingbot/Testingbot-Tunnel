@@ -49,6 +49,29 @@ class CliErrorHandlingTest {
     }
 
     @Test
+    void aProxyValueWithCredentialsIsRefusedWithoutEchoingThem() throws Exception {
+        App app = new App();
+        assertThatThrownBy(() -> App.applyUpstreamProxyOptions(app,
+                parse("--proxy", "http://alice:S3cret@proxy.corp:3128")))
+                .hasMessageContaining("--proxy-userpwd")
+                .hasMessageNotContaining("S3cret");
+        assertThatThrownBy(() -> App.applyUpstreamProxyOptions(app,
+                parse("--proxy-testingbot", "http://alice:S3cret@proxy.corp:3128")))
+                .isInstanceOf(ParseException.class)
+                .hasMessageContaining("--proxy-testingbot-userpwd")
+                .hasMessageNotContaining("S3cret");
+    }
+
+    @Test
+    void aMalformedAuthEntryNamesTheHostButNotThePassword() {
+        assertThatThrownBy(() -> configured("--auth", "intranet.corp:alice:S3cret"))
+                .isInstanceOf(ParseException.class)
+                .hasMessageContaining("intranet.corp")
+                .hasMessageNotContaining("S3cret")
+                .hasMessageNotContaining("alice");
+    }
+
+    @Test
     void cacertFileDoesNotSwallowTheApiKeyAndSecret(@TempDir Path dir) throws Exception {
         // --cacert-file took UNLIMITED_VALUES, so the positional credentials were read as extra
         // file names and the error quoted the customer's API key back at them.

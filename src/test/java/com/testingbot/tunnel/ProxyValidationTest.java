@@ -163,4 +163,28 @@ class ProxyValidationTest {
         // Then: Should be null
         assertThat(app.getProxy()).isNull();
     }
+
+    @Test
+    void setProxy_withUserInfo_isRefusedWithoutEchoingThePassword() {
+        assertThatThrownBy(() -> app.setProxy("http://alice:S3cret@proxy.corp:3128"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("--proxy-userpwd")
+                .hasMessageNotContaining("S3cret");
+    }
+
+    @Test
+    void setControlProxy_withUserInfo_isRefused() {
+        // Api would otherwise find no usable proxy and reach TestingBot directly.
+        assertThatThrownBy(() -> app.setControlProxy("http://alice:S3cret@proxy.corp:3128"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining("S3cret");
+    }
+
+    @Test
+    void setProxyAuth_withoutAColon_doesNotEchoTheValue() {
+        // A value with no colon is most likely the password on its own.
+        assertThatThrownBy(() -> app.setProxyAuth("S3cretOnly"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining("S3cretOnly");
+    }
 }
