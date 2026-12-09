@@ -94,4 +94,11 @@ class PacResultTest {
     void everythingUnparseableFallsBackToDirect() {
         assertThat(PacResult.parse("NONSENSE").isDirect()).isTrue();
     }
+
+    @Test
+    void userInfoInAnEntryIsRefused() {
+        // Not PAC syntax; accepted, it put the password in the host name and the log.
+        PacResult result = PacResult.parse("PROXY alice:S3cret@proxy.corp:3128; PROXY ok:8080");
+        assertThat(result.first().getHost()).isEqualTo("ok");
+    }
 }

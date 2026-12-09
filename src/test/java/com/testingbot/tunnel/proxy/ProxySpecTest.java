@@ -71,4 +71,25 @@ class ProxySpecTest {
         assertThat(ProxySpec.parse("host:8080")).hasToString("http://host:8080");
         assertThat(ProxySpec.parse("socks5://host:1080")).hasToString("socks5://host:1080");
     }
+
+    @Test
+    void userInfo_isRefusedRatherThanParsedIntoTheHost() {
+        // The split is on the last colon, so this used to parse with host
+        // "alice:S3cret@proxy.corp" -- undiallable, and logged with every failed CONNECT.
+        assertThat(ProxySpec.parse("http://alice:S3cret@proxy.corp:3128")).isNull();
+        assertThat(ProxySpec.parse("alice:S3cret@proxy.corp:3128")).isNull();
+        assertThat(ProxySpec.parse("socks5://alice:S3cret@proxy.corp:1080")).isNull();
+        assertThat(ProxySpec.hasUserInfo("http://alice:S3cret@proxy.corp:3128")).isTrue();
+        assertThat(ProxySpec.hasUserInfo("http://proxy.corp:3128")).isFalse();
+        assertThat(ProxySpec.hasUserInfo(null)).isFalse();
+    }
+
+    @Test
+    void redact_removesUserInfoAndKeepsTheEndpoint() {
+        assertThat(ProxySpec.redact("http://alice:S3cret@proxy.corp:3128"))
+                .isEqualTo("http://<redacted>@proxy.corp:3128");
+        assertThat(ProxySpec.redact("al@ice:S3c@ret@proxy.corp:3128"))
+                .isEqualTo("<redacted>@proxy.corp:3128");
+        assertThat(ProxySpec.redact("proxy.corp:3128")).isEqualTo("proxy.corp:3128");
+    }
 }

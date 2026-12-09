@@ -655,7 +655,7 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
         } else if (upstreamProxy != null && !upstreamProxy.isEmpty() && spec == null) {
             LOG.log(Level.WARNING,
                     "Invalid proxy format ''{0}''; expected host:port, http://host:port or socks5://host:port",
-                    upstreamProxy);
+                    ProxySpec.redact(upstreamProxy));
         } else if (spec != null) {
             // Jetty 12.1 returns an immutable list from getProxies(); addProxy() is the mutator.
             ProxyConfiguration proxyConfig = client.getProxyConfiguration();

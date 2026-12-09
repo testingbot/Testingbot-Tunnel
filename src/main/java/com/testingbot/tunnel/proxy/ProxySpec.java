@@ -47,14 +47,51 @@ public final class ProxySpec {
     }
 
     /**
-     * @return the parsed spec, or null when {@code spec} is blank or malformed
+     * Whether {@code spec} carries credentials in curl's {@code user:password@host} form.
+     *
+     * <p>Not supported, and refused rather than parsed: the host:port split is on the last
+     * colon, so {@code http://alice:secret@proxy:3128} used to parse with host
+     * {@code alice:secret@proxy}. That host cannot be dialled, and every line naming the
+     * upstream -- each failed CONNECT among them -- wrote the password into the log.
+     * Credentials belong in {@code --proxy-userpwd}, which is never logged.
+     */
+    public static boolean hasUserInfo(String spec) {
+        if (spec == null) {
+            return false;
+        }
+        String value = spec.trim();
+        int scheme = value.indexOf("://");
+        if (scheme >= 0) {
+            value = value.substring(scheme + 3);
+        }
+        return value.indexOf('@') >= 0;
+    }
+
+    /**
+     * {@code spec} with any {@code user:password@} replaced, for messages that have to name a
+     * value that was refused.
+     */
+    public static String redact(String spec) {
+        if (spec == null || !hasUserInfo(spec)) {
+            return spec;
+        }
+        String value = spec.trim();
+        int scheme = value.indexOf("://");
+        String prefix = scheme >= 0 ? value.substring(0, scheme + 3) : "";
+        String rest = scheme >= 0 ? value.substring(scheme + 3) : value;
+        return prefix + "<redacted>@" + rest.substring(rest.lastIndexOf('@') + 1);
+    }
+
+    /**
+     * @return the parsed spec, or null when {@code spec} is blank, malformed or carries
+     *         credentials (see {@link #hasUserInfo})
      */
     public static ProxySpec parse(String spec) {
         if (spec == null) {
             return null;
         }
         String value = spec.trim();
-        if (value.isEmpty()) {
+        if (value.isEmpty() || hasUserInfo(value)) {
             return null;
         }
 
