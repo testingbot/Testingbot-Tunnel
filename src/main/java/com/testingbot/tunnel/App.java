@@ -1068,6 +1068,13 @@ public class App {
                         "TestingBot Tunnel {0}", App.VERSION);
             }
 
+            // Here rather than where the file is read: that happens before logging is set up,
+            // so the warning would ignore --log-format and --logfile.
+            String configPath = ConfigFile.findValue(args, "config");
+            if (configPath != null) {
+                ConfigFile.warnIfCredentialsExposed(Path.of(configPath));
+            }
+
             applyCredentials(app, commandLine);
 
             applyOptions(app, commandLine);
@@ -1158,6 +1165,7 @@ public class App {
         }
         Path dataFile = Path.of(System.getProperty("user.home"), ".testingbot");
         if (Files.exists(dataFile)) {
+            CredentialFiles.warnIfReadableByOthers(dataFile, "your TestingBot key and secret");
             try (BufferedReader br = Files.newBufferedReader(dataFile)) {
                 String strLine = br.readLine();
                 if (strLine != null) {

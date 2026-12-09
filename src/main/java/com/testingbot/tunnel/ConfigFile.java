@@ -146,6 +146,37 @@ public final class ConfigFile {
         return out;
     }
 
+    /** Settings whose value is a password or secret. */
+    static final java.util.Set<String> CREDENTIAL_KEYS = java.util.Set.of(
+            KEY_CLIENT_SECRET, "proxy-userpwd", "proxy-testingbot-userpwd", "metrics-auth", "auth");
+
+    /**
+     * Warns when the file sets a credential and other users can read it; see
+     * {@link CredentialFiles}. Silent for a file holding only ordinary settings, which there is
+     * no reason to hide.
+     *
+     * @return whether a warning was logged
+     */
+    static boolean warnIfCredentialsExposed(Path path) {
+        Properties properties;
+        try {
+            properties = read(path);
+        } catch (ParseException unreadable) {
+            return false;
+        }
+        java.util.List<String> held = new java.util.ArrayList<>();
+        for (String name : properties.stringPropertyNames()) {
+            if (CREDENTIAL_KEYS.contains(name.trim())) {
+                held.add(name.trim());
+            }
+        }
+        if (held.isEmpty()) {
+            return false;
+        }
+        java.util.Collections.sort(held);
+        return CredentialFiles.warnIfReadableByOthers(path, "credentials (" + String.join(", ", held) + ")");
+    }
+
     static Properties read(Path path) throws ParseException {
         if (!Files.isReadable(path)) {
             throw new ParseException("Config file not found or not readable: " + path);
