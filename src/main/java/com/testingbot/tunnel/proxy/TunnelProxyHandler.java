@@ -89,6 +89,7 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
     private CustomDnsResolver dnsResolver;
     private ConnectToMap connectTo = ConnectToMap.none();
     private LocalhostPolicy localhostPolicy = LocalhostPolicy.ALLOW;
+    private OwnListeners ownListeners = OwnListeners.none();
     private com.testingbot.tunnel.pac.PacPolicy pacPolicy;
     /** One entry per proxy --pac-local has named so far; see registerPacProxy. */
     private final Map<String, ProxyConfiguration.Proxy> pacProxies = new ConcurrentHashMap<>();
@@ -413,6 +414,11 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
         }
     }
 
+    /** This process's listeners, refused as destinations; see {@link OwnListeners}. */
+    public void setOwnListeners(OwnListeners ownListeners) {
+        this.ownListeners = ownListeners == null ? OwnListeners.none() : ownListeners;
+    }
+
     public void setLocalhostPolicy(LocalhostPolicy localhostPolicy) {
         this.localhostPolicy = localhostPolicy == null ? LocalhostPolicy.ALLOW : localhostPolicy;
     }
@@ -534,7 +540,10 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
         // Also when --localhost-policy is enforcing: the dial-time check lives in this resolver,
         // so without it plain HTTP kept the check/dial split on a default configuration while
         // CONNECT and ws:// did not.
-        if (dnsResolver != null || !connectTo.isEmpty() || localhostPolicy != LocalhostPolicy.ALLOW) {
+        // And whenever this process has listeners to protect, which is always in practice:
+        // the check that keeps tunnel traffic out of the Selenium relay is made here too.
+        if (dnsResolver != null || !connectTo.isEmpty() || localhostPolicy != LocalhostPolicy.ALLOW
+                || !ownListeners.isEmpty()) {
             // Resolving is where --connect-to belongs: it changes where we dial without
             // touching the request URI, so the Host header and TLS SNI still carry the name
             // the caller asked for. Rewriting the request instead would defeat the purpose.
@@ -611,6 +620,13 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
                     // --localhost-policy deny; what the proxy then reaches is its decision.
                     if (addresses != null && !toProxy) {
                         for (InetSocketAddress address : addresses) {
+                            if (ownListeners.targets(address)) {
+                                LOG.log(Level.WARNING, "Refusing dial to {0} ({1}:{2}): this "
+                                        + "tunnel''s own listener",
+                                        new Object[]{host, address.getAddress().getHostAddress(),
+                                                Integer.toString(address.getPort())});
+                                throw new OwnListeners.Refused(host, address);
+                            }
                             if (localhostPolicy.blocksAddress(address.getAddress())) {
                                 LOG.log(Level.INFO, "Localhost policy: refusing dial to {0} ({1})",
                                         new Object[]{host, address.getAddress().getHostAddress()});

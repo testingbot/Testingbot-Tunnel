@@ -65,6 +65,7 @@ public class CustomConnectHandler extends ConnectHandler {
     private AllowedHosts allowedHosts = AllowedHosts.unrestricted();
     private ConnectToMap connectTo = ConnectToMap.none();
     private LocalhostPolicy localhostPolicy = LocalhostPolicy.ALLOW;
+    private OwnListeners ownListeners = OwnListeners.none();
     private com.testingbot.tunnel.pac.PacPolicy pacPolicy;
 
     public void setAllowedHosts(AllowedHosts allowedHosts) {
@@ -151,6 +152,12 @@ public class CustomConnectHandler extends ConnectHandler {
      */
     private java.net.InetSocketAddress refuseLoopback(String dialHost,
                                                       java.net.InetSocketAddress address) {
+        if (ownListeners.targets(address)) {
+            JUL.log(Level.WARNING, "Refusing CONNECT to {0} ({1}:{2}): this tunnel''s own listener",
+                    new Object[]{dialHost, address.getAddress().getHostAddress(),
+                            Integer.toString(address.getPort())});
+            throw new OwnListeners.Refused(dialHost, address);
+        }
         if (address != null && localhostPolicy.blocksAddress(address.getAddress())) {
             JUL.log(Level.INFO, "Localhost policy: refusing dial to {0} ({1})",
                      new Object[]{dialHost, address.getAddress().getHostAddress()});
@@ -220,6 +227,11 @@ public class CustomConnectHandler extends ConnectHandler {
         PacRoute route = routeFor(host, port);
         request.setAttribute(ATTR_ROUTE, route);
         return route;
+    }
+
+    /** This process's listeners, refused as destinations; see {@link OwnListeners}. */
+    public void setOwnListeners(OwnListeners ownListeners) {
+        this.ownListeners = ownListeners == null ? OwnListeners.none() : ownListeners;
     }
 
     public void setLocalhostPolicy(LocalhostPolicy localhostPolicy) {

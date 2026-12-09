@@ -51,6 +51,7 @@ public class WebsocketHandler extends ConnectHandler {
     private AllowedHosts allowedHosts = AllowedHosts.unrestricted();
     private FastFailPolicy fastFail = FastFailPolicy.none();
     private LocalhostPolicy localhostPolicy = LocalhostPolicy.ALLOW;
+    private OwnListeners ownListeners = OwnListeners.none();
     /**
      * Egress routing, held to the same shape as CustomConnectHandler's.
      *
@@ -154,6 +155,11 @@ public class WebsocketHandler extends ConnectHandler {
         this.fastFail = FastFailPolicy.compile(patterns);
     }
 
+    /** This process's listeners, refused as destinations; see {@link OwnListeners}. */
+    public void setOwnListeners(OwnListeners ownListeners) {
+        this.ownListeners = ownListeners == null ? OwnListeners.none() : ownListeners;
+    }
+
     public void setLocalhostPolicy(LocalhostPolicy localhostPolicy) {
         this.localhostPolicy = localhostPolicy == null ? LocalhostPolicy.ALLOW : localhostPolicy;
     }
@@ -223,6 +229,11 @@ public class WebsocketHandler extends ConnectHandler {
      * @throws LocalhostPolicy.Denied when the resolved address is this machine's loopback
      */
     private InetSocketAddress refuseLoopback(String dialHost, InetSocketAddress address) {
+        if (ownListeners.targets(address)) {
+            LOG.warn("Refusing WebSocket dial to {} ({}:{}): this tunnel's own listener",
+                    dialHost, address.getAddress().getHostAddress(), address.getPort());
+            throw new OwnListeners.Refused(dialHost, address);
+        }
         if (address != null && localhostPolicy.blocksAddress(address.getAddress())) {
             LOG.info("Localhost policy: refusing WebSocket dial to {} ({})",
                     dialHost, address.getAddress().getHostAddress());
