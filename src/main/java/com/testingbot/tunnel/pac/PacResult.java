@@ -12,6 +12,8 @@ import java.util.Locale;
  * {@code "PROXY a:8080; PROXY b:8080; DIRECT"}. Unparseable entries are dropped rather than
  * failing the whole result: a single typo in one branch of a long PAC file should not take the
  * tunnel offline when the remaining entries are usable.
+ *
+ * <p>When none are usable, though, there is no answer -- see {@link #parseOrNull}.
  */
 public final class PacResult {
 
@@ -76,7 +78,24 @@ public final class PacResult {
         return DIRECT_ONLY;
     }
 
+    /**
+     * As {@link #parseOrNull}, with an unusable answer read as DIRECT. Kept for callers that
+     * have no fallback to offer; routing uses {@link #parseOrNull}.
+     */
     public static PacResult parse(String directives) {
+        PacResult result = parseOrNull(directives);
+        return result == null ? DIRECT_ONLY : result;
+    }
+
+    /**
+     * @return the parsed list; DIRECT for an empty answer, which the spec defines as DIRECT;
+     *         or null when the answer was not empty but held no directive this client can use
+     *         -- {@code HTTPS proxy:443}, a typo, credentials in an address. That is not a
+     *         decision to go direct, and reading it as one sent traffic straight out past a
+     *         configured {@code --proxy}: the same failing open a PAC file that throws used to
+     *         cause, reached by a different route.
+     */
+    public static PacResult parseOrNull(String directives) {
         if (directives == null || directives.isBlank()) {
             // The spec treats an empty result as DIRECT; so does every browser.
             return DIRECT_ONLY;
@@ -88,7 +107,7 @@ public final class PacResult {
                 entries.add(entry);
             }
         }
-        return entries.isEmpty() ? DIRECT_ONLY : new PacResult(Collections.unmodifiableList(entries));
+        return entries.isEmpty() ? null : new PacResult(Collections.unmodifiableList(entries));
     }
 
     private static Entry parseEntry(String directive) {

@@ -161,6 +161,24 @@ class PacHttpRoutingTest {
     }
 
     @Test
+    void aPacAnswerWithNoUsableDirectiveFallsBackToTheStaticProxyRatherThanGoingDirect()
+            throws Exception {
+        // HTTPS proxies are refused as unsupported, so this answer has no usable entry. It
+        // used to be read as DIRECT -- the same bypass as a file that throws, by another route.
+        proxiedOrigin.stubFor(get(urlPathEqualTo("/thing"))
+                .willReturn(aResponse().withStatus(200).withBody("origin")));
+        viaProxy.stubFor(any(urlMatching(".*"))
+                .willReturn(aResponse().proxiedFrom("http://127.0.0.1:" + proxiedOrigin.port())));
+
+        startLocalProxy("function FindProxyForURL(url, host) { return \"HTTPS secure.corp:443\"; }",
+                "127.0.0.1:" + viaProxy.port());
+
+        assertThat(getThrough("http://127.0.0.1:" + proxiedOrigin.port() + "/thing")).isEqualTo(200);
+
+        viaProxy.verify(getRequestedFor(urlPathEqualTo("/thing")));
+    }
+
+    @Test
     void aBrokenPacWithNoProxyConfiguredStillGoesDirect() throws Exception {
         // With nothing else configured there is genuinely nowhere else to send it, so the
         // fallback must not turn a working direct setup into a failure.

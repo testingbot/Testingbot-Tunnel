@@ -290,7 +290,10 @@ public final class PacPolicy {
      * is one. Going direct remains the answer only when nothing else was configured, because
      * then there is genuinely nowhere else to send it.
      *
-     * @return null when the file threw; a real result otherwise
+     * <p>The same applies to an answer with no directive this client can use, which
+     * {@link PacResult#parseOrNull} distinguishes from an empty answer (DIRECT by the spec).
+     *
+     * @return null when the file threw or its answer was unusable; a real result otherwise
      */
     public PacResult resolveOrNull(String url, String host) {
         if (host == null) {
@@ -308,8 +311,10 @@ public final class PacPolicy {
             return cached.result();
         }
         PacResult result;
+        String answer;
         try {
-            result = PacResult.parse(interpreter.findProxyForUrl(url, host));
+            answer = interpreter.findProxyForUrl(url, host);
+            result = PacResult.parseOrNull(answer);
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING,
                     "PAC evaluation failed for {0} ({1}); falling back to the configured proxy, "
@@ -318,6 +323,16 @@ public final class PacPolicy {
             // Deliberately not cached. A failure is usually about this evaluation -- a
             // dnsResolve that timed out, say -- and caching it would hold the fallback route in
             // place for a minute after the condition passed.
+            return null;
+        }
+        if (result == null) {
+            // Unlike a throw this is a property of the answer, not of the moment, so it is cached
+            // -- otherwise the warning below would be written for every request.
+            LOG.log(Level.WARNING,
+                    "PAC returned no usable directive for {0} (\"{1}\"); falling back to the "
+                    + "configured proxy, or direct if there is none",
+                    new Object[]{host, answer});
+            putCached(key, null, now);
             return null;
         }
         if (result.getEntries().size() > 1) {
@@ -330,11 +345,15 @@ public final class PacPolicy {
                     + "entries is not implemented.",
                     new Object[]{result.getEntries().size(), host, result.first()});
         }
+        putCached(key, result, now);
+        return result;
+    }
+
+    private void putCached(String key, PacResult result, long now) {
         if (cache.size() >= MAX_CACHE_ENTRIES) {
             cache.clear();
         }
         cache.put(key, new CachedResult(result, now));
-        return result;
     }
 
     /**
@@ -351,6 +370,11 @@ public final class PacPolicy {
     /** Evaluates without consulting or filling the cache; used by --pac-test. */
     public PacResult evaluateUncached(String url, String host) {
         return PacResult.parse(interpreter.findProxyForUrl(url, host));
+    }
+
+    /** The raw {@code FindProxyForURL} answer, uncached; used by --pac-test. */
+    public String evaluateRaw(String url, String host) {
+        return interpreter.findProxyForUrl(url, host);
     }
 
     public String getSource() {

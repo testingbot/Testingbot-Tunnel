@@ -92,6 +92,16 @@ class PacResultTest {
 
     @Test
     void everythingUnparseableFallsBackToDirect() {
+        // parse() keeps its answer for callers with no fallback; routing uses parseOrNull.
         assertThat(PacResult.parse("NONSENSE").isDirect()).isTrue();
+    }
+
+    @Test
+    void parseOrNullTellsUnusableApartFromEmpty() {
+        assertThat(PacResult.parseOrNull("NONSENSE")).isNull();
+        assertThat(PacResult.parseOrNull("HTTPS secure.corp:443")).isNull();
+        assertThat(PacResult.parseOrNull("")).isNotNull().matches(PacResult::isDirect);
+        assertThat(PacResult.parseOrNull(null)).isNotNull().matches(PacResult::isDirect);
+        assertThat(PacResult.parseOrNull("DIRECT")).isNotNull().matches(PacResult::isDirect);
     }
 }
