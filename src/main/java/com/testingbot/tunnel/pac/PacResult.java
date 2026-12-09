@@ -110,6 +110,15 @@ public final class PacResult {
         return entries.isEmpty() ? null : new PacResult(Collections.unmodifiableList(entries));
     }
 
+    /**
+     * The answer as it may be logged: anything before an '@' in a directive is replaced. Such an
+     * entry is refused by {@link #parseOrNull}, which is exactly when the raw answer gets logged,
+     * so without this the warning about it would carry the password it refused to use.
+     */
+    public static String redactForLog(String answer) {
+        return answer == null ? null : answer.replaceAll("[^\\s;]*@", "***@");
+    }
+
     private static Entry parseEntry(String directive) {
         if (directive.isEmpty()) {
             return null;
@@ -143,6 +152,11 @@ public final class PacResult {
                 return null;
         }
         String address = parts[1].trim();
+        if (address.indexOf('@') >= 0) {
+            // user:password@host is not PAC syntax, and ProxySpec refuses it so the password
+            // cannot end up in the host name and from there in the log.
+            return null;
+        }
         int colon = address.lastIndexOf(':');
         // Bracketed IPv6 keeps its colons; only a colon after the closing bracket is a port.
         if (address.startsWith("[")) {

@@ -821,7 +821,10 @@ public class App {
         if (authValues != null) {
             for (String optionValue : authValues) {
                 if (optionValue.split(":").length < 4) {
-                    throw new ParseException("ERROR: Auth value must contain host:port:user:password value: " + optionValue);
+                    // Only the host is repeated: the rest of a malformed entry is most likely
+                    // the user name and password.
+                    throw new ParseException("ERROR: Auth value must contain host:port:user:password"
+                            + " (the entry for host '" + optionValue.split(":", 2)[0] + "' does not)");
                 }
             }
             app.setBasicAuth(authValues);
@@ -1803,7 +1806,8 @@ public class App {
             if (result == null) {
                 // What the tunnel does with it, not what parse() would make of it: reporting
                 // "direct" here while traffic went to --proxy is the gap this check exists for.
-                System.out.println("Result   : no usable directive in \"" + answer + "\"");
+                System.out.println("Result   : no usable directive in \""
+                        + com.testingbot.tunnel.pac.PacResult.redactForLog(answer) + "\"");
                 System.out.println("Egress   : the --proxy if one is configured, otherwise direct");
                 return 0;
             }
@@ -1881,6 +1885,10 @@ public class App {
 
         if (commandLine.hasOption("proxy-testingbot")) {
             String controlValue = commandLine.getOptionValue("proxy-testingbot").trim();
+            if (com.testingbot.tunnel.proxy.ProxySpec.hasUserInfo(controlValue)) {
+                throw new ParseException("--proxy-testingbot must not contain credentials "
+                        + "(user:password@). Pass them with --proxy-testingbot-userpwd instead.");
+            }
             if (com.testingbot.tunnel.proxy.ProxySpec.parse(controlValue) == null) {
                 throw new ParseException("Invalid --proxy-testingbot '" + controlValue
                         + "'; expected host:port, http://host:port or socks5://host:port");
@@ -2049,6 +2057,12 @@ public class App {
         // understands. Parsing it here separately is what let "--proxy socks5://host:port" --
         // a form this option advertises -- die with NumberFormatException before the tunnel
         // even started.
+        if (com.testingbot.tunnel.proxy.ProxySpec.hasUserInfo(trimmed)) {
+            // The value is not repeated: the part that makes it invalid is the password.
+            throw new IllegalArgumentException(
+                "--proxy must not contain credentials (user:password@). Pass them with "
+                + "--proxy-userpwd instead.");
+        }
         if (com.testingbot.tunnel.proxy.ProxySpec.parse(trimmed) == null) {
             throw new IllegalArgumentException(
                 "Invalid --proxy value: " + p
@@ -2395,7 +2409,9 @@ public class App {
         if (proxyAuth != null && !proxyAuth.trim().isEmpty()) {
             String trimmed = proxyAuth.trim();
             if (!trimmed.contains(":")) {
-                throw new IllegalArgumentException("Invalid proxy auth format. Expected 'username:password' but got: " + proxyAuth);
+                // Not echoed: a value without a colon is most likely the password alone.
+                throw new IllegalArgumentException(
+                        "Invalid proxy auth format. Expected 'username:password'.");
             }
             String[] splitted = trimmed.split(":", 2);
             if (splitted.length != 2 || splitted[0].isEmpty()) {
@@ -2590,6 +2606,12 @@ public class App {
     }
 
     public void setControlProxy(String controlProxy) {
+        // Checked here as well as on the command line: ProxySpec refuses the value, and an
+        // embedder's refused control proxy would otherwise mean reaching TestingBot directly.
+        if (com.testingbot.tunnel.proxy.ProxySpec.hasUserInfo(controlProxy)) {
+            throw new IllegalArgumentException("The TestingBot proxy must not contain "
+                    + "credentials (user:password@); use setControlProxyAuth instead.");
+        }
         this.controlProxy = controlProxy;
     }
 
