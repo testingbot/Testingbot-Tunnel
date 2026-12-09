@@ -4,6 +4,7 @@ import com.testingbot.tunnel.proxy.ConnectToMap;
 import com.testingbot.tunnel.proxy.HeaderRules;
 import com.testingbot.tunnel.proxy.HttpLogHandler;
 import com.testingbot.tunnel.proxy.LocalhostPolicy;
+import com.testingbot.tunnel.proxy.OwnListeners;
 import com.testingbot.tunnel.proxy.CustomConnectHandler;
 import com.testingbot.tunnel.proxy.CustomDnsResolver;
 import com.testingbot.tunnel.proxy.TunnelProxyHandler;
@@ -169,6 +170,11 @@ public final class HttpProxy {
         // Likewise shared, so a --connect-to rule means the same thing on every path.
         ConnectToMap connectTo = ConnectToMap.parse(app.getConnectTo());
         LocalhostPolicy localhostPolicy = LocalhostPolicy.parse(app.getLocalhostPolicy());
+        // The Selenium relay attaches the account credentials to whatever it forwards, so a page
+        // in the remote browser must not be able to reach it through the tunnel. Refused on every
+        // path and under either --localhost-policy; see OwnListeners.
+        OwnListeners ownListeners = OwnListeners.of(
+                app.getSeleniumPort(), app.getMetricsPort(), app.getJettyPort());
 
         ConnectHandler connectHandler = new CustomConnectHandler(app);
         ((CustomConnectHandler) connectHandler).setAllowedHosts(app.getAllowedHosts());
@@ -176,6 +182,7 @@ public final class HttpProxy {
         ((CustomConnectHandler) connectHandler).setDnsResolver(dnsResolver);
         ((CustomConnectHandler) connectHandler).setConnectTo(connectTo);
         ((CustomConnectHandler) connectHandler).setLocalhostPolicy(localhostPolicy);
+        ((CustomConnectHandler) connectHandler).setOwnListeners(ownListeners);
         ((CustomConnectHandler) connectHandler).setPacPolicy(app.getPacPolicy());
         // Never set, so --debug dumped no CONNECT headers and never logged the line saying the
         // upstream-proxy handshake had completed -- on the path where that is the thing being
@@ -191,6 +198,7 @@ public final class HttpProxy {
         websocketHandler.setAllowedHosts(app.getAllowedHosts());
         websocketHandler.setBlackList(app.getFastFail());
         websocketHandler.setLocalhostPolicy(localhostPolicy);
+        websocketHandler.setOwnListeners(ownListeners);
         // And the same egress routing. A ws:// upgrade used to be dialled straight at the target
         // whatever --proxy said, so on a proxy-only network it was the one scheme that hung.
         ProxySpec websocketUpstream = ProxySpec.parse(app.getProxy());
@@ -229,6 +237,7 @@ public final class HttpProxy {
         proxyHandler.setDnsResolver(dnsResolver);
         proxyHandler.setConnectTo(connectTo);
         proxyHandler.setLocalhostPolicy(localhostPolicy);
+        proxyHandler.setOwnListeners(ownListeners);
         proxyHandler.setPacPolicy(app.getPacPolicy());
 
         connectHandler.setHandler(proxyHandler);

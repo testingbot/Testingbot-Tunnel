@@ -119,6 +119,10 @@ public final class ProxyErrors {
     }
 
     private static Reason classifyOne(Throwable t) {
+        if (t instanceof OwnListeners.Refused) {
+            // A dial back into this process: the relay, the metrics port or the proxy itself.
+            return Reason.LOOP_DETECTED;
+        }
         if (t instanceof LocalhostPolicy.Denied) {
             // The dial-time half of --localhost-policy. Without this it fell through to
             // TUNNEL_ERROR, so a refusal the name check reports as 403 denied-localhost came
