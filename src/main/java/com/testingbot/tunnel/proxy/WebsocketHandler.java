@@ -290,7 +290,8 @@ public class WebsocketHandler extends ConnectHandler {
         String upgrade = request.getHeaders().get(HttpHeader.UPGRADE);
         if (upgrade != null && "websocket".equalsIgnoreCase(upgrade.trim())) {
             if (request.getTunnelSupport() == null) {
-                LOG.info("WS tunnelling not supported for {}", request);
+                LOG.info("WS tunnelling not supported for {} {}", request.getMethod(),
+                        SensitiveHeaders.redactUrl(String.valueOf(request.getHttpURI())));
                 Response.writeError(request, response, callback, HttpStatus.FORBIDDEN_403);
                 return true;
             }

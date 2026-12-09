@@ -714,7 +714,7 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
             // sockets left open, from a single request. A port scanner or a health check aimed
             // at the proxy port is enough to trigger it.
             LOG.log(Level.WARNING, "Refusing request that targets the proxy itself: {0}",
-                    request.getHttpURI());
+                    SensitiveHeaders.redactUrl(String.valueOf(request.getHttpURI())));
             TunnelMetrics.HTTP_REQUESTS_TOTAL.labels(method, "508").inc();
             TunnelMetrics.ERRORS_TOTAL.labels("loop_detected").inc();
             Statistics.addRequest();
@@ -1048,7 +1048,10 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
                 proxyToClientCallback, failure)) {
             return;
         }
-        String uri = String.valueOf(clientToProxyRequest.getHttpURI());
+        // Redacted here, not only in HttpLogHandler: this line is written whatever --log-http
+        // says, including none, and a failed request is exactly when a presigned URL or an
+        // access_token in the query reaches the log.
+        String uri = SensitiveHeaders.redactUrl(String.valueOf(clientToProxyRequest.getHttpURI()));
         ProxyErrors.Reason reason = ProxyErrors.classify(failure);
 
         TunnelMetrics.ERRORS_TOTAL.labels(reason == ProxyErrors.Reason.MALFORMED_REQUEST_URI
@@ -1091,7 +1094,8 @@ public class TunnelProxyHandler extends ProxyHandler.Forward {
             return false;
         }
         LOG.log(Level.WARNING, "{0} {1} could not reach {2} ({3}); trying the next PAC entry, {4}",
-                new Object[]{clientToProxyRequest.getMethod(), clientToProxyRequest.getHttpURI(),
+                new Object[]{clientToProxyRequest.getMethod(),
+                        SensitiveHeaders.redactUrl(String.valueOf(clientToProxyRequest.getHttpURI())),
                         PacRoute.describe(failed), failure.getMessage(),
                         PacRoute.describe(route.current())});
         super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
