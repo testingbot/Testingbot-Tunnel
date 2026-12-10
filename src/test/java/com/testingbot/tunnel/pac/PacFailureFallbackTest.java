@@ -61,6 +61,43 @@ class PacFailureFallbackTest {
     }
 
     @Test
+    void anAnswerWithNoUsableDirectiveIsReportedAsUnknownRatherThanDirect() {
+        PacPolicy policy = PacPolicy.of(
+                "function FindProxyForURL(url, host) { return \"HTTPS secure.corp:443; BOGUS x\"; }",
+                "unusable.pac");
+
+        assertThat(policy.resolveOrNull("http://example.com/", "example.com")).isNull();
+        // Cached, unlike a throw: it is a property of the answer, and the warning it logs
+        // would otherwise be written for every request.
+        assertThat(policy.cacheSize()).isEqualTo(1);
+        assertThat(policy.resolveOrNull("http://example.com/", "example.com")).isNull();
+    }
+
+    @Test
+    void anEmptyAnswerIsStillDirect() {
+        // The spec defines an empty answer as DIRECT, so that one is a decision.
+        PacPolicy policy = PacPolicy.of(
+                "function FindProxyForURL(url, host) { return \"\"; }", "empty.pac");
+
+        PacResult result = policy.resolveOrNull("http://example.com/", "example.com");
+
+        assertThat(result).isNotNull();
+        assertThat(result.isDirect()).isTrue();
+    }
+
+    @Test
+    void aPartlyUsableAnswerUsesWhatIsUsable() {
+        PacPolicy policy = PacPolicy.of(
+                "function FindProxyForURL(url, host) { return \"HTTPS secure.corp:443; PROXY p.example:3128\"; }",
+                "partly.pac");
+
+        PacResult result = policy.resolveOrNull("http://example.com/", "example.com");
+
+        assertThat(result).isNotNull();
+        assertThat(result.first().toProxySpec()).isEqualTo("p.example:3128");
+    }
+
+    @Test
     void aWorkingFileIsUnaffected() {
         PacPolicy policy = PacPolicy.of(
                 "function FindProxyForURL(url, host) { return \"PROXY p.example:3128\"; }",

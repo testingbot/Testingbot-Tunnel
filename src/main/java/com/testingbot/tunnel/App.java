@@ -1792,10 +1792,19 @@ public class App {
                         + "; expected something like https://example.com/path");
                 return 1;
             }
-            com.testingbot.tunnel.pac.PacResult result = policy.evaluateUncached(url, host);
+            String answer = policy.evaluateRaw(url, host);
+            com.testingbot.tunnel.pac.PacResult result =
+                    com.testingbot.tunnel.pac.PacResult.parseOrNull(answer);
             System.out.println("PAC file : " + location);
             System.out.println("URL      : " + url);
             System.out.println("Host     : " + host);
+            if (result == null) {
+                // What the tunnel does with it, not what parse() would make of it: reporting
+                // "direct" here while traffic went to --proxy is the gap this check exists for.
+                System.out.println("Result   : no usable directive in \"" + answer + "\"");
+                System.out.println("Egress   : the --proxy if one is configured, otherwise direct");
+                return 0;
+            }
             System.out.println("Result   : " + result);
             System.out.println("Egress   : " + (result.first().isDirect()
                     ? "direct connection"
