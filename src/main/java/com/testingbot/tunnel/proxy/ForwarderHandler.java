@@ -80,6 +80,11 @@ public class ForwarderHandler extends ProxyHandler.Reverse {
 
         proxyToServerRequest.headers(fields -> {
             fields.put("TB-Tunnel", app.getServerIP());
+            // Behind the shared SSH front several tunnels of one account can have the same
+            // address, so the hub is told which tunnel this is as well.
+            if (app.getTunnelID() > 0) {
+                fields.put("TB-Tunnel-Id", Integer.toString(app.getTunnelID()));
+            }
             fields.put("TB-Tunnel-Version", App.VERSION.toString());
             fields.put("TB-Credentials", app.getClientKey() + "_" + app.getClientSecret());
             if (app.isBypassingSquid()) {

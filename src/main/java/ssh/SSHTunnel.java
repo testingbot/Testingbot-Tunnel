@@ -274,7 +274,7 @@ public class SSHTunnel implements ReconnectableTunnel {
         try {
             /* Now connect */
             long startTime = System.currentTimeMillis();
-            session = jsch.getSession(app.getClientKey(), server, sshPort);
+            session = jsch.getSession(app.getSshUser(), server, sshPort);
             probeSupported = false;
             probeFailures = 0;
             session.setPassword(app.getClientSecret());
