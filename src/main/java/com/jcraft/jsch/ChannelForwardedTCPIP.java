@@ -25,7 +25,7 @@
  */
 
 /*
- * VENDORED from com.github.mwiede:jsch 2.28.8 (same license as above), with ONE change: the local
+ * VENDORED from com.github.mwiede:jsch 2.28.9 (same license as above), with ONE change: the local
  * window of forwarded-tcpip channels is 2 MB instead of 128 KB, and packets 32 KB instead of 16 KB.
  *
  * Every connection through the tunnel server's port 2010 is one of these channels, and its local
