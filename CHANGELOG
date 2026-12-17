@@ -1,3 +1,24 @@
+5.3
+
+Tunnel servers behind a shared SSH front
+* The tunnel logs in to its tunnel server with the user name the API gives for that tunnel, on every `--ssh-connections` connection and after a rebuild. Without one it logs in with the client key, as every earlier release does. Tunnel servers are moving behind a shared SSH front, where this lets one account run any number of tunnels on one address. The API only hands out this name to 5.3 and later
+* The local Selenium relay sends `TB-Tunnel-Id` alongside `TB-Tunnel`
+
+Security
+* A failed plain-HTTP request, a request aimed at the proxy itself and a PAC failover each logged the full request URL, unredacted and regardless of `--log-http`, so credentials in a query string (`access_token`, `api_key`, signed-URL parameters) reached the log. They are redacted now, as the request log already did. Reported by kta1kri
+* `--debug` and `--log-level debug|trace` no longer log request headers from Jetty's HTTP client, proxy and HTTP generator. Those lines carried the relay's account key and secret, the `--proxy-userpwd` credential and the customer's own `Authorization` and `Cookie` headers. `--log-http headers` still shows headers, redacted
+* A page in the remote browser can no longer reach this tunnel's own Selenium relay, metrics port or proxy through the tunnel. The relay attaches the account credentials to everything it forwards, so any script on a page under test could start sessions on the account. Such requests are refused with 508 on plain HTTP, CONNECT and WebSocket, judged on the address being dialled, whatever `--localhost-policy` says. Other services on this machine's loopback stay reachable
+* A warning names `~/.testingbot`, or a `--config` file holding credentials, when other users on the machine can read it, with the `chmod 600` that fixes it. POSIX systems only
+* A PAC answer with no usable directive (an `HTTPS` proxy, a typo) now falls back to `--proxy`, as a PAC file that throws already did, instead of going direct past it. An empty answer is still DIRECT. `--pac-test` reports the case
+* JSch 2.28.9 caps the packet size a server announces before using it to size buffers
+
+Behaviour changes
+* A username and password inside a proxy value (`--proxy http://user:pass@host:3128`, `--proxy-testingbot`, or a PAC entry) is refused, pointing to `--proxy-userpwd`. It never reached the proxy: it was read as part of the host name, which then appeared in log lines. Validation errors for `--proxy-userpwd` and `--auth` no longer repeat the values they reject
+
+Other
+* `--help` gives the real defaults for `--hubport` (80) and `--localproxy` (a free port, 8087 with `--noproxy`)
+* Jetty 12.1.16, httpcore5 5.5.1
+
 5.2
 
 Fixes
