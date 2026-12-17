@@ -54,6 +54,8 @@ class SSHTunnelMultiConnectionTest {
     private static final String PASSWORD = "tunnel-secret";
 
     private SshServer sshd;
+    private volatile String expectedUser = USER;
+    private final List<String> logins = new java.util.concurrent.CopyOnWriteArrayList<>();
     private ExecutorService pool;
     private ServerSocket localProxy;
     private final AtomicInteger proxied = new AtomicInteger();
@@ -69,8 +71,10 @@ class SSHTunnelMultiConnectionTest {
         sshd.setHost("127.0.0.1");
         sshd.setPort(0);
         sshd.setKeyPairProvider(new SimpleGeneratorHostKeyProvider(tmp.resolve("hostkey.ser")));
-        sshd.setPasswordAuthenticator((username, password, session) ->
-                USER.equals(username) && PASSWORD.equals(password));
+        sshd.setPasswordAuthenticator((username, password, session) -> {
+            logins.add(username);
+            return expectedUser.equals(username) && PASSWORD.equals(password);
+        });
         sshd.setForwardingFilter(AcceptAllForwardingFilter.INSTANCE);
         sshd.start();
         tunnelPort = TestPorts.free();
@@ -92,6 +96,24 @@ class SSHTunnelMultiConnectionTest {
         pool.shutdownNow();
         Thread.interrupted();
         pool.awaitTermination(5, TimeUnit.SECONDS);
+    }
+
+    // Behind the shared SSH front the API names the login per tunnel; every connection of the
+    // tunnel has to use it, or the front routes the extra ones nowhere.
+    @Test
+    void everyConnectionLogsInWithTheNameTheApiGave() throws Exception {
+        expectedUser = USER + ".4711";
+        mux = new StandInMux(tunnelPort, muxFirstPort);
+        App app = app(3);
+        app.adoptApiSshUser(new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree("{\"ip\":\"127.0.0.1\",\"ssh_user\":\"" + expectedUser + "\"}"));
+        tunnel = connect(app);
+
+        tunnel.createPortForwarding();
+        tunnel.settleForwarding();
+        Await.until("all three connections forwarding", () -> tunnel.forwardingConnections() == 3);
+
+        assertThat(logins).hasSize(3).containsOnly(expectedUser);
     }
 
     @Test

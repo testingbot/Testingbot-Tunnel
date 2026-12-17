@@ -71,6 +71,7 @@ public class App {
     private SSHTunnel tunnel;
     private String tunnelIdentifier;
     private String serverIP;
+    private volatile String sshUser;
     private final Map<String, String> customHeaders = new HashMap<>();
     private int hubPort = 80;
     private int tunnelID = 0;
@@ -1469,6 +1470,7 @@ public class App {
             // describes the server about to be dialled. Adopting only in boot() left every
             // polled tunnel unverified.
             adoptApiHostKeyFingerprint(apiResponse);
+            adoptApiSshUser(apiResponse);
             tunnel = createTunnel(_serverIP);
             if (tunnel.isAuthenticated()) {
                 this.serverIP = _serverIP;
@@ -2308,6 +2310,41 @@ public class App {
 
     public String getServerIP() {
         return serverIP;
+    }
+
+    /**
+     * The name this tunnel logs in to its tunnel server with: the one the API named for this
+     * tunnel, or the client key when it named none.
+     */
+    public String getSshUser() {
+        String named = sshUser;
+        return named != null ? named : clientKey;
+    }
+
+    /**
+     * Takes the SSH login for this tunnel from the API response, when it sends one.
+     *
+     * <p>Tunnel servers used to have a public address each, and the client key was the login on
+     * all of them. Behind TestingBot's shared SSH front several tunnels answer on one address,
+     * and SSH has nothing like a Host header: the login name is all the front can route on. So
+     * the API names one per tunnel ({@code ssh_user}); the password is the client secret as
+     * before. No field means the client key, which is every tunnel with an address of its own.
+     *
+     * <p>Assigned on every response, so a tunnel that is rebuilt as a new one (a new id, maybe
+     * a server of its own) never logs in with the previous tunnel's name.
+     */
+    public void adoptApiSshUser(com.fasterxml.jackson.databind.JsonNode tunnelData) {
+        String named = null;
+        if (tunnelData != null && tunnelData.hasNonNull("ssh_user")) {
+            String value = tunnelData.get("ssh_user").asText();
+            if (value.matches("[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}")) {
+                named = value;
+            } else if (!value.isEmpty()) {
+                Logger.getLogger(App.class.getName()).log(Level.WARNING,
+                        "Ignoring the SSH login the API sent for this tunnel: not a usable name");
+            }
+        }
+        this.sshUser = named;
     }
 
     public boolean isBypassingSquid() {
