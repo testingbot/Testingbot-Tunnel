@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class JschForwardedWindowTest {
 
     /** The JSch release ChannelForwardedTCPIP.java was copied from. */
-    private static final String VENDORED_FROM = "2.28.8";
+    private static final String VENDORED_FROM = "2.28.9";
 
     @Test
     void theVendoredClassIsTheOneLoaded() {
