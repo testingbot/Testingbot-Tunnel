@@ -8,7 +8,7 @@
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
-    <jetty.version>12.1.15</jetty.version>
+    <jetty.version>12.1.16</jetty.version>
   </properties>
 
   <licenses>
@@ -178,7 +178,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.6.1</version>
+        <version>3.7.0</version>
         <configuration>
           <includes>
             <include>**/*Test.java</include>
@@ -303,7 +303,7 @@
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>versions-maven-plugin</artifactId>
-        <version>2.25.3</version>
+        <version>2.26.0</version>
       </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
@@ -434,7 +434,7 @@
       <dependency>
         <groupId>com.fasterxml.jackson</groupId>
         <artifactId>jackson-bom</artifactId>
-        <version>2.23.0</version>
+        <version>2.23.1</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -497,7 +497,7 @@
     <dependency>
       <groupId>org.apache.sshd</groupId>
       <artifactId>sshd-core</artifactId>
-      <version>2.20.1</version>
+      <version>2.21.0</version>
       <scope>test</scope>
     </dependency>
 
@@ -534,7 +534,7 @@
     <dependency>
       <groupId>org.apache.httpcomponents.client5</groupId>
       <artifactId>httpclient5</artifactId>
-      <version>5.6.5</version>
+      <version>5.7</version>
     </dependency>
     <!-- Declared because this code imports them directly, not because they were missing from
          the classpath: they arrive transitively today. The published primary artifact is the
@@ -545,12 +545,12 @@
     <dependency>
       <groupId>org.apache.httpcomponents.core5</groupId>
       <artifactId>httpcore5</artifactId>
-      <version>5.5</version>
+      <version>5.5.1</version>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-core</artifactId>
-      <version>2.23.0</version>
+      <version>2.23.1</version>
     </dependency>
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
@@ -590,7 +590,7 @@
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>2.23.0</version>
+      <version>2.23.1</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
@@ -611,7 +611,7 @@
     <dependency>
       <groupId>com.github.mwiede</groupId>
       <artifactId>jsch</artifactId>
-      <version>2.28.8</version>
+      <version>2.28.9</version>
     </dependency>
     <dependency>
       <groupId>io.prometheus</groupId>
