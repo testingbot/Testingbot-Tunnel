@@ -17,7 +17,7 @@ Behaviour changes
 
 Other
 * `--help` gives the real defaults for `--hubport` (80) and `--localproxy` (a free port, 8087 with `--noproxy`)
-* Jetty 12.1.16, httpcore5 5.5.1
+* Jetty 12.1.16, Apache HttpClient 5.7 and HttpCore 5.5.1, Jackson 2.23.1. Building from source needs Maven 3.9 or later
 
 5.2
 
