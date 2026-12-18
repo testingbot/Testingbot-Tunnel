@@ -1,9 +1,5 @@
 5.3
 
-Tunnel servers behind a shared SSH front
-* The tunnel logs in to its tunnel server with the user name the API gives for that tunnel, on every `--ssh-connections` connection and after a rebuild. Without one it logs in with the client key, as every earlier release does. Tunnel servers are moving behind a shared SSH front, where this lets one account run any number of tunnels on one address. The API only hands out this name to 5.3 and later
-* The local Selenium relay sends `TB-Tunnel-Id` alongside `TB-Tunnel`
-
 Security
 * A failed plain-HTTP request, a request aimed at the proxy itself and a PAC failover each logged the full request URL, unredacted and regardless of `--log-http`, so credentials in a query string (`access_token`, `api_key`, signed-URL parameters) reached the log. They are redacted now, as the request log already did. Reported by kta1kri
 * `--debug` and `--log-level debug|trace` no longer log request headers from Jetty's HTTP client, proxy and HTTP generator. Those lines carried the relay's account key and secret, the `--proxy-userpwd` credential and the customer's own `Authorization` and `Cookie` headers. `--log-http headers` still shows headers, redacted
