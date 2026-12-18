@@ -238,8 +238,10 @@ class AllowHostsEnforcementTest {
         start("only.this.example");
 
         String response = upgrade("127.0.0.1");
-        assertThat(response).contains("403");
-        assertThat(response).doesNotContain("101");
+        assertThat(response).startsWith("HTTP/1.1 403");
+        // Judged on the status line only: the error page echoes the URI, and a random port
+        // such as 21015 put "101" in the body of a correct 403.
+        assertThat(response).doesNotStartWith("HTTP/1.1 101");
     }
 
     @Test

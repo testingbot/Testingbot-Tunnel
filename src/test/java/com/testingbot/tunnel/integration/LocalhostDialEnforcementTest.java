@@ -209,14 +209,17 @@ class LocalhostDialEnforcementTest {
     void connectDialToLoopbackIsRefused() throws Exception {
         start("deny");
 
-        assertThat(connect()).doesNotContain("200");
+        // The status line, not the whole response: a random port in an echoed URI can
+        // contain "200".
+        assertThat(connect()).doesNotStartWith("HTTP/1.1 200");
     }
 
     @Test
     void websocketDialToLoopbackIsRefused() throws Exception {
         start("deny");
 
-        assertThat(upgrade()).doesNotContain("101");
+        // The status line only: the error page echoes the URI, whose port can contain "101".
+        assertThat(upgrade()).doesNotStartWith("HTTP/1.1 101");
     }
 
     // ----------------------------------------------------------------- allow
