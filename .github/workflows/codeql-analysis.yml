@@ -51,21 +51,17 @@ jobs:
         # Prefix the list here with "+" to use these queries and those in the config file.
         # queries: ./path/to/local/query, your-org/your-repo/queries@main
 
-    # Autobuild attempts to build any compiled languages  (C/C++, C#, or Java).
-    # If this step fails, then you should remove it and run the build manually (see below)
-    - name: Autobuild
-      uses: github/codeql-action/autobuild@v4
+    # Built explicitly rather than with the autobuild action: autobuild downloads its own
+    # Maven (3.8.x), and maven-surefire-plugin 3.7+ refuses to run on anything below 3.9.
+    # The runner's own Maven is 3.9, which is what test.yml already builds with.
+    - name: Set up JDK 17
+      uses: actions/setup-java@v6.3.0
+      with:
+        java-version: 17
+        distribution: 'temurin'
 
-    # ℹ️ Command-line programs to run using the OS shell.
-    # 📚 https://git.io/JvXDl
-
-    # ✏️ If the Autobuild fails above, remove it and uncomment the following three lines
-    #    and modify them (or add more) to build your code if your project
-    #    uses a compiled language
-
-    #- run: |
-    #   make bootstrap
-    #   make release
+    - name: Build
+      run: mvn -B -DskipTests package
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4
