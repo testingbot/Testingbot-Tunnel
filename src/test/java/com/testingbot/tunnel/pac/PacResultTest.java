@@ -104,4 +104,22 @@ class PacResultTest {
         assertThat(PacResult.parseOrNull(null)).isNotNull().matches(PacResult::isDirect);
         assertThat(PacResult.parseOrNull("DIRECT")).isNotNull().matches(PacResult::isDirect);
     }
+
+    @Test
+    void userInfoInAnEntryIsRefused() {
+        // Not PAC syntax; accepted, it put the password in the host name and the log.
+        PacResult result = PacResult.parse("PROXY alice:S3cret@proxy.corp:3128; PROXY ok:8080");
+        assertThat(result.first().getHost()).isEqualTo("ok");
+    }
+
+    @Test
+    void anAnswerOfOnlyUserInfoEntriesIsUnusableAndLogsWithoutThePassword() {
+        String answer = "PROXY alice:S3cret@proxy.corp:3128";
+        assertThat(PacResult.parseOrNull(answer)).isNull();
+        assertThat(PacResult.redactForLog(answer))
+                .isEqualTo("PROXY ***@proxy.corp:3128")
+                .doesNotContain("S3cret");
+        assertThat(PacResult.redactForLog("PROXY a:1; SOCKS u:p@b:2"))
+                .isEqualTo("PROXY a:1; SOCKS ***@b:2");
+    }
 }

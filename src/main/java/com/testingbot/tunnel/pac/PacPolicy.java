@@ -331,7 +331,7 @@ public final class PacPolicy {
             LOG.log(Level.WARNING,
                     "PAC returned no usable directive for {0} (\"{1}\"); falling back to the "
                     + "configured proxy, or direct if there is none",
-                    new Object[]{host, answer});
+                    new Object[]{host, PacResult.redactForLog(answer)});
             putCached(key, null, now);
             return null;
         }
